@@ -82,11 +82,7 @@ const fetchWeatherData = async (lat, lng) => {
     };
   } catch (error) {
     console.error('Error fetching weather data:', error);
-    return {
-      temperature: 25,
-      humidity: 60,
-      windSpeed: 5
-    };
+    return null;
   }
 };
 

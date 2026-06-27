@@ -5,7 +5,7 @@ const User = require('../models/User');
 const AQI = require('../models/AQI');
 const { fetchAQIData, fetchWeatherData } = require('../utils/aqiUtils');
 
-const CALIBRATION_FACTOR = 1.25;
+
 
 const initializeWards = async () => {
   const wardsExist = await Ward.countDocuments();
@@ -46,7 +46,7 @@ const getMLPrediction = async (data) => {
     return response.data;
   } catch (error) {
     console.error('Error getting ML prediction:', error.message);
-    return { predictedAqi: data.aqi || 100, pollutionSource: 'Traffic' };
+    return null;
   }
 };
 
@@ -60,26 +60,18 @@ const generateAQIData = async (redisClient, io) => {
         const weather = await fetchWeatherData(ward.lat, ward.lng);
         const aqiData = await fetchAQIData(ward.lat, ward.lng);
 
-        if (!aqiData) {
-          console.warn(`No real-time data available for ${ward.name}. Skipping update.`);
+        if (!aqiData || !weather) {
+          console.warn(`No real-time data or weather available for ${ward.name}. Skipping update.`);
           continue;
         }
 
-        const regionalProfile = (ward.baselineAqi || 150) / 150;
-        
-        const aqi = (aqiData.aqi || 100) * regionalProfile * CALIBRATION_FACTOR;
-        const pm25 = (aqiData.pm25 || 50) * regionalProfile * CALIBRATION_FACTOR;
-        const pm10 = (aqiData.pm10 || 100) * regionalProfile * CALIBRATION_FACTOR;
-        const co = (aqiData.co || 200) * regionalProfile;
-        const no2 = (aqiData.no2 || 20) * regionalProfile;
-
         const data = {
           ward: ward.name,
-          aqi: Math.round(aqi),
-          pm25: pm25,
-          pm10: pm10,
-          co: co,
-          no2: no2,
+          aqi: Math.round(aqiData.aqi),
+          pm25: aqiData.pm25,
+          pm10: aqiData.pm10,
+          co: aqiData.co,
+          no2: aqiData.no2,
           temperature: weather.temperature,
           humidity: weather.humidity,
           windSpeed: weather.windSpeed,
@@ -89,6 +81,11 @@ const generateAQIData = async (redisClient, io) => {
         };
 
         const mlResult = await getMLPrediction(data);
+        if (!mlResult) {
+          console.warn(`No ML prediction available for ${ward.name}. Skipping update.`);
+          continue;
+        }
+
         data.predictedAqi = mlResult.predictedAqi;
         data.pollutionSource = mlResult.pollutionSource;
 
@@ -117,7 +114,7 @@ const generateAQIData = async (redisClient, io) => {
       }
     }
 
-    console.log(`AQI data generated & calibrated - Database: MongoDB`);
+    console.log(`AQI data generated - Database: MongoDB`);
   } catch (error) {
     console.error('CRITICAL ERROR during AQI generation:', error.message);
   }

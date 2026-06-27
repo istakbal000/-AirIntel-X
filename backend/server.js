@@ -45,22 +45,12 @@ mongoose.connect(process.env.MONGODB_URI, {
   });
 
 // Redis configuration
-const redisClient = redis.createClient({
-  url: process.env.REDIS_URL,
-  socket: {
-    connectTimeout: 5000,
-    reconnectStrategy: (retries) => {
-      if (retries > 5) return new Error('Redis connection failed permanently');
-      return Math.min(retries * 500, 2000);
-    }
-  }
-});
-
-redisClient.on('error', (err) => {
-  if (!err.message?.includes('closed')) {
-    console.error('CRITICAL ERROR: Redis Client Exception:', err.message || err);
-  }
-});
+const redisClient = {
+  connect: async () => {},
+  on: (event, handler) => {},
+  get: async (key) => null,
+  setEx: async (key, time, value) => {}
+};
 
 console.log('Attempting to connect to Redis...');
 redisClient.connect()
